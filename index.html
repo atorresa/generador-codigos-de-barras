@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Generador de códigos de barras</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M2 4h2v16H2zm3 0h1v16H5zm2 0h3v16H7zm4 0h1v16h-1zm3 0h2v16h-2zm3 0h1v16h-1zm2 0h3v16h-3z"/></svg>
+      <h1>Generador de códigos de barras</h1>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="single" role="tab">Individual</button>
+      <button class="tab" data-tab="batch" role="tab">Lote</button>
+    </nav>
+    <div class="top-actions">
+      <select id="presetSelect" title="Estilos guardados"></select>
+      <button id="savePreset" class="btn ghost" title="Guardar el estilo actual">Guardar estilo</button>
+      <button id="deletePreset" class="btn ghost" title="Eliminar estilo seleccionado">Eliminar</button>
+      <button id="exportConfig" class="btn ghost" title="Descargar configuración JSON">Exportar</button>
+      <label class="btn ghost" title="Cargar configuración JSON">Importar<input id="importConfig" type="file" accept="application/json" hidden /></label>
+      <button id="themeToggle" class="btn ghost icon" title="Cambiar tema">◐</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <form id="cfg" class="sidebar" autocomplete="off" onsubmit="return false">
+
+      <details open>
+        <summary>Tipo y datos</summary>
+        <label class="field">
+          <span>Buscar tipo</span>
+          <input type="search" id="symbolSearch" placeholder="QR, EAN, Code 128, DataMatrix…" />
+        </label>
+        <label class="field">
+          <span>Simbología</span>
+          <select name="bcid" id="bcid"></select>
+        </label>
+        <label class="field">
+          <span>Contenido <button type="button" id="sampleBtn" class="link">usar ejemplo</button></span>
+          <textarea id="data" rows="3" spellcheck="false"></textarea>
+        </label>
+        <div class="row">
+          <label class="check"><input type="checkbox" name="includecheck" /> Añadir dígito de control</label>
+          <label class="check"><input type="checkbox" name="includecheckintext" /> Mostrarlo en el texto</label>
+        </div>
+        <label class="check"><input type="checkbox" name="parsefnc" /> Interpretar ^FNC (GS1, caracteres especiales)</label>
+        <label class="field qr-only">
+          <span>Corrección de errores (QR)</span>
+          <select name="eclevel">
+            <option value="L">L · 7%</option>
+            <option value="M" selected>M · 15%</option>
+            <option value="Q">Q · 25%</option>
+            <option value="H">H · 30% (recomendado con logo)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>Opciones avanzadas BWIPP <small>(ej.: <code>version=5 mask=2</code>)</small></span>
+          <input type="text" name="extraOptions" spellcheck="false" />
+        </label>
+      </details>
+
+      <details open>
+        <summary>Tamaño y forma</summary>
+        <label class="field range"><span>Escala horizontal (módulo) <output></output></span><input type="range" name="scaleX" min="1" max="12" step="1" value="3" /></label>
+        <label class="field range"><span>Escala vertical <output></output></span><input type="range" name="scaleY" min="1" max="12" step="1" value="3" /></label>
+        <label class="field range linear-only"><span>Altura de barras (mm) <output></output></span><input type="range" name="height" min="3" max="60" step="1" value="15" /></label>
+        <label class="field range"><span>Ink spread (adelgazar barras) <output></output></span><input type="range" name="inkspread" min="0" max="0.5" step="0.05" value="0" /></label>
+        <label class="check twod-only"><input type="checkbox" name="dotty" /> Módulos en forma de puntos</label>
+        <div class="row">
+          <label class="field"><span>Rotación</span>
+            <select name="rotation">
+              <option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option>
+            </select>
+          </label>
+          <label class="field"><span>Alinear código</span>
+            <select name="barcodeAlign">
+              <option value="center">Centro</option><option value="left">Izquierda</option><option value="right">Derecha</option>
+            </select>
+          </label>
+        </div>
+      </details>
+
+      <details>
+        <summary>Colores</summary>
+        <div class="row">
+          <label class="field"><span>Barras</span>
+            <select name="barMode"><option value="solid">Sólido</option><option value="gradient">Degradado</option></select>
+          </label>
+          <label class="field color"><span>Color 1</span><input type="color" name="barColor" value="#000000" /></label>
+          <label class="field color grad-only"><span>Color 2</span><input type="color" name="barColor2" value="#3b5bdb" /></label>
+        </div>
+        <label class="field range grad-only"><span>Ángulo del degradado <output></output></span><input type="range" name="gradAngle" min="0" max="360" step="5" value="0" /></label>
+        <div class="row">
+          <label class="field color"><span>Fondo</span><input type="color" name="bgColor" value="#ffffff" /></label>
+          <label class="check"><input type="checkbox" name="transparent" /> Fondo transparente</label>
+        </div>
+        <div class="swatches" id="swatches" title="Combinaciones rápidas"></div>
+      </details>
+
+      <details>
+        <summary>Texto</summary>
+        <label class="field"><span>Modo de texto</span>
+          <select name="textMode">
+            <option value="none">Sin texto</option>
+            <option value="native">Nativo (estándar, p. ej. EAN/UPC)</option>
+            <option value="custom">Personalizado (cualquier fuente)</option>
+          </select>
+        </label>
+        <label class="field text-on"><span>Texto a mostrar <small>(vacío = el contenido)</small></span>
+          <textarea name="textContent" rows="2"></textarea>
+        </label>
+        <label class="field color text-on"><span>Color del texto</span><input type="color" name="textColor" value="#000000" /></label>
+
+        <div class="native-only">
+          <label class="field range"><span>Tamaño <output></output></span><input type="range" name="nativeTextSize" min="6" max="30" step="1" value="10" /></label>
+          <div class="row">
+            <label class="field"><span>Horizontal</span>
+              <select name="nativeTextX">
+                <option value="center">Centro</option><option value="left">Izquierda</option><option value="right">Derecha</option>
+                <option value="justify">Justificado</option><option value="offleft">Fuera izq.</option><option value="offright">Fuera der.</option>
+              </select>
+            </label>
+            <label class="field"><span>Vertical</span>
+              <select name="nativeTextY"><option value="below">Debajo</option><option value="above">Encima</option><option value="center">Centro</option></select>
+            </label>
+          </div>
+          <label class="field range"><span>Separación <output></output></span><input type="range" name="nativeTextGap" min="-5" max="10" step="0.5" value="0" /></label>
+        </div>
+
+        <div class="custom-only">
+          <label class="field"><span>Fuente</span>
+            <select name="fontFamily">
+              <option value="Arial, Helvetica, sans-serif">Arial</option>
+              <option value="'Segoe UI', Roboto, sans-serif">Segoe UI</option>
+              <option value="Verdana, Geneva, sans-serif">Verdana</option>
+              <option value="Tahoma, sans-serif">Tahoma</option>
+              <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
+              <option value="Georgia, serif">Georgia</option>
+              <option value="'Times New Roman', Times, serif">Times New Roman</option>
+              <option value="'Courier New', Courier, monospace">Courier New</option>
+              <option value="Consolas, 'Lucida Console', monospace">Consolas</option>
+              <option value="Impact, 'Arial Black', sans-serif">Impact</option>
+              <option value="'Comic Sans MS', cursive">Comic Sans MS</option>
+            </select>
+          </label>
+          <div class="row">
+            <label class="field range"><span>Tamaño <output></output></span><input type="range" name="fontSize" min="8" max="72" step="1" value="18" /></label>
+            <label class="field"><span>Grosor</span>
+              <select name="fontWeight"><option value="300">Fino</option><option value="400" selected>Normal</option><option value="600">Semi</option><option value="700">Negrita</option><option value="900">Black</option></select>
+            </label>
+          </div>
+          <label class="check"><input type="checkbox" name="fontItalic" /> Cursiva</label>
+          <label class="field range"><span>Espaciado entre letras <output></output></span><input type="range" name="letterSpacing" min="0" max="20" step="0.5" value="2" /></label>
+          <div class="row">
+            <label class="field"><span>Posición</span>
+              <select name="textPosition"><option value="below">Debajo</option><option value="above">Encima</option></select>
+            </label>
+            <label class="field"><span>Alineación</span>
+              <select name="textAlign"><option value="center">Centro</option><option value="left">Izquierda</option><option value="right">Derecha</option></select>
+            </label>
+          </div>
+          <label class="field range"><span>Separación del código <output></output></span><input type="range" name="textGap" min="0" max="60" step="1" value="6" /></label>
+        </div>
+
+        <hr />
+        <label class="field"><span>Título superior <small>(opcional, varias líneas)</small></span>
+          <textarea name="titleText" rows="2" placeholder="Ej.: Nombre del producto"></textarea>
+        </label>
+        <div class="title-on">
+          <div class="row">
+            <label class="field range"><span>Tamaño <output></output></span><input type="range" name="titleSize" min="8" max="72" step="1" value="20" /></label>
+            <label class="field"><span>Grosor</span>
+              <select name="titleWeight"><option value="400">Normal</option><option value="600">Semi</option><option value="700" selected>Negrita</option><option value="900">Black</option></select>
+            </label>
+          </div>
+          <div class="row">
+            <label class="field color"><span>Color</span><input type="color" name="titleColor" value="#000000" /></label>
+            <label class="field"><span>Alineación</span>
+              <select name="titleAlign"><option value="center">Centro</option><option value="left">Izquierda</option><option value="right">Derecha</option></select>
+            </label>
+          </div>
+          <label class="field range"><span>Separación <output></output></span><input type="range" name="titleGap" min="0" max="60" step="1" value="8" /></label>
+        </div>
+      </details>
+
+      <details>
+        <summary>Marco y márgenes</summary>
+        <label class="field range"><span>Margen interior <output></output></span><input type="range" name="padding" min="0" max="120" step="2" value="20" /></label>
+        <label class="field range"><span>Grosor del borde <output></output></span><input type="range" name="borderWidth" min="0" max="20" step="1" value="0" /></label>
+        <label class="field color"><span>Color del borde</span><input type="color" name="borderColor" value="#000000" /></label>
+        <label class="field range"><span>Esquinas redondeadas <output></output></span><input type="range" name="radius" min="0" max="80" step="1" value="0" /></label>
+      </details>
+
+      <details>
+        <summary>Logo central</summary>
+        <label class="check"><input type="checkbox" name="logoEnabled" /> Mostrar logo</label>
+        <div class="row">
+          <label class="btn ghost">Elegir imagen…<input type="file" id="logoFile" accept="image/*" hidden /></label>
+          <button type="button" class="btn ghost" id="logoClear">Quitar</button>
+          <img id="logoThumb" alt="" />
+        </div>
+        <label class="field range"><span>Tamaño (% del código) <output></output></span><input type="range" name="logoSize" min="5" max="40" step="1" value="22" /></label>
+        <label class="check"><input type="checkbox" name="logoBg" checked /> Fondo detrás del logo</label>
+        <div class="row">
+          <label class="field color"><span>Color fondo</span><input type="color" name="logoBgColor" value="#ffffff" /></label>
+          <label class="field range"><span>Relleno <output></output></span><input type="range" name="logoPadding" min="0" max="30" step="1" value="6" /></label>
+        </div>
+        <label class="field range"><span>Redondeo <output></output></span><input type="range" name="logoRadius" min="0" max="40" step="1" value="6" /></label>
+        <p class="hint">Consejo: con QR usa corrección <b>H</b> y un logo ≤ 25 % para que siga siendo legible.</p>
+      </details>
+
+      <details>
+        <summary>Exportación</summary>
+        <div class="row">
+          <label class="field"><span>Formato</span>
+            <select name="exportFormat"><option value="png">PNG</option><option value="svg">SVG (vectorial)</option><option value="jpeg">JPEG</option><option value="webp">WebP</option></select>
+          </label>
+          <label class="field"><span>Resolución</span>
+            <select name="exportScale"><option value="1">1×</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option><option value="6">6×</option><option value="8">8×</option></select>
+          </label>
+        </div>
+        <label class="field"><span>Nombre de archivo <small>({data} = contenido)</small></span>
+          <input type="text" name="fileName" value="codigo-{data}" />
+        </label>
+      </details>
+    </form>
+
+    <section class="stage">
+      <!-- Vista individual -->
+      <div class="panel" data-panel="single">
+        <div class="preview-toolbar">
+          <div class="zoom">
+            <button class="btn ghost icon" id="zoomOut" title="Alejar">−</button>
+            <span id="zoomLabel">100%</span>
+            <button class="btn ghost icon" id="zoomIn" title="Acercar">+</button>
+            <button class="btn ghost" id="zoomFit">Ajustar</button>
+          </div>
+          <select id="previewBg" title="Fondo de la vista previa">
+            <option value="checker">Cuadrícula</option><option value="light">Claro</option><option value="dark">Oscuro</option>
+          </select>
+          <span id="dims" class="muted"></span>
+        </div>
+        <div id="preview" class="preview checker"><div id="previewInner"></div></div>
+        <div id="error" class="error" hidden></div>
+        <div class="actions">
+          <button class="btn primary" id="download">Descargar</button>
+          <button class="btn" id="copyImg">Copiar imagen</button>
+          <button class="btn" id="copySvg">Copiar SVG</button>
+          <button class="btn" id="print">Imprimir</button>
+        </div>
+      </div>
+
+      <!-- Vista por lotes -->
+      <div class="panel" data-panel="batch" hidden>
+        <div class="batch-grid">
+          <div class="batch-input">
+            <label class="field"><span>Valores (uno por línea)</span>
+              <textarea id="batchList" rows="10" spellcheck="false" placeholder="ABC-001&#10;ABC-002&#10;ABC-003"></textarea>
+            </label>
+            <fieldset class="seq">
+              <legend>Generar secuencia</legend>
+              <div class="row">
+                <label class="field"><span>Prefijo</span><input type="text" id="seqPrefix" value="PRD-" /></label>
+                <label class="field"><span>Inicio</span><input type="number" id="seqStart" value="1" /></label>
+                <label class="field"><span>Cantidad</span><input type="number" id="seqCount" value="12" min="1" max="5000" /></label>
+              </div>
+              <div class="row">
+                <label class="field"><span>Paso</span><input type="number" id="seqStep" value="1" /></label>
+                <label class="field"><span>Dígitos</span><input type="number" id="seqPad" value="4" min="0" max="20" /></label>
+                <label class="field"><span>Sufijo</span><input type="text" id="seqSuffix" value="" /></label>
+              </div>
+              <button type="button" class="btn" id="seqGen">Rellenar lista</button>
+            </fieldset>
+            <label class="check"><input type="checkbox" id="batchTitleFromData" /> Usar «valor | título» (separado por |) para títulos individuales</label>
+            <div class="row">
+              <label class="field"><span>Columnas al imprimir</span><input type="number" id="batchCols" value="3" min="1" max="10" /></label>
+              <label class="field"><span>Separación (mm)</span><input type="number" id="batchGap" value="5" min="0" max="50" /></label>
+            </div>
+            <div class="actions">
+              <button class="btn primary" id="batchRender">Generar vista previa</button>
+              <button class="btn" id="batchZip">Descargar ZIP</button>
+              <button class="btn" id="batchPrint">Imprimir hoja</button>
+            </div>
+            <p id="batchStatus" class="muted"></p>
+          </div>
+          <div id="batchPreview" class="batch-preview"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
