@@ -2,6 +2,10 @@
 
 Aplicación web para crear códigos de barras y códigos 2D muy personalizables. Funciona en el navegador, sin servidor: los códigos nunca salen de tu equipo.
 
+**Pruébala en línea:** https://atorresa.github.io/generador-codigos-de-barras/
+
+Cada `push` a `main` vuelve a publicar la app automáticamente en GitHub Pages (`.github/workflows/deploy.yml`).
+
 ## Uso
 
 ```bash
